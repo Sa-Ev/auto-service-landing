@@ -75,6 +75,12 @@ export function buildSnapshot(
   }
 }
 
+/** Global sequence: highest issued suffix + 1, so a number is never reused. */
+export function nextInvoiceNumber(existing: string[], year: number): string {
+  const highest = existing.reduce((max, n) => Math.max(max, Number(n.split('-').pop()) || 0), 0)
+  return `RE-${year}-${String(highest + 1).padStart(4, '0')}`
+}
+
 function fmt(n: number) {
   return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
 }
@@ -82,9 +88,19 @@ function fmt(n: number) {
 const de = (iso: string) => new Date(iso).toLocaleDateString('de-DE')
 
 /** Renders the PDF purely from a snapshot — no DB access. */
-export async function renderInvoicePdf(s: InvoiceSnapshot, displayNumber: string): Promise<Buffer> {
+export async function renderInvoicePdf(
+  s: InvoiceSnapshot,
+  displayNumber: string,
+  opts: { draft?: boolean; compress?: boolean } = {}
+): Promise<Buffer> {
   const COMPANY = s.company
-  const doc = new PDFDocument({ margin: 55, size: 'A4' })
+  // bufferPages: footer and draft mark are stamped on every page at the end.
+  const doc = new PDFDocument({
+    margin: 55,
+    size: 'A4',
+    bufferPages: true,
+    compress: opts.compress ?? true,
+  })
   const chunks: Buffer[] = []
 
   await new Promise<void>((resolve) => {
@@ -95,6 +111,7 @@ export async function renderInvoicePdf(s: InvoiceSnapshot, displayNumber: string
     const gray = '#6b7280'
     const dark = '#1e293b'
     const line = '#e2e8f0'
+    const contentBottom = doc.page.height - 85 // keep clear of the footer
 
     doc.fontSize(18).font('Helvetica-Bold').fillColor(dark).text(COMPANY.name, 55, 55)
     doc.fontSize(9).font('Helvetica').fillColor(gray)
@@ -145,12 +162,24 @@ export async function renderInvoicePdf(s: InvoiceSnapshot, displayNumber: string
     doc.moveDown(1)
     let y = doc.y
 
+    // Rows are positioned by hand, so page breaks are too.
+    function ensureSpace(height: number, repeatHeader = false) {
+      if (y + height <= contentBottom) return
+      doc.addPage()
+      y = 55
+      if (repeatHeader) {
+        tableHeader(y)
+        y += 20
+      }
+    }
+
     if (s.workItems.length > 0) {
       doc.fontSize(10).font('Helvetica-Bold').fillColor(dark).text('Arbeiten', 55, y)
       y = doc.y + 4
       tableHeader(y)
       y += 20
       s.workItems.forEach((w, i) => {
+        ensureSpace(18, true)
         tableRow(y, i + 1, w.description, '1', w.price != null ? fmt(w.price) : '—', i % 2 === 0)
         y += 18
       })
@@ -159,11 +188,13 @@ export async function renderInvoicePdf(s: InvoiceSnapshot, displayNumber: string
     }
 
     if (s.partItems.length > 0) {
+      ensureSpace(60) // heading + table header + first row
       doc.fontSize(10).font('Helvetica-Bold').fillColor(dark).text('Ersatzteile', 55, y)
       y = doc.y + 4
       tableHeader(y)
       y += 20
       s.partItems.forEach((p, i) => {
+        ensureSpace(18, true)
         tableRow(y, i + 1, p.description, String(p.quantity), p.price != null ? fmt(p.price) : '—', i % 2 === 0)
         y += 18
       })
@@ -172,6 +203,7 @@ export async function renderInvoicePdf(s: InvoiceSnapshot, displayNumber: string
     }
 
     const totalsX = 55 + pageW - 200
+    ensureSpace(80)
 
     y += 8
     doc.fontSize(9).font('Helvetica').fillColor(gray).text('Nettobetrag', totalsX, y, { width: 115 })
@@ -189,11 +221,27 @@ export async function renderInvoicePdf(s: InvoiceSnapshot, displayNumber: string
       .text('Gesamtbetrag', totalsX, y, { width: 115 })
     doc.text(fmt(s.gross), totalsX + 115, y, { width: 85, align: 'right' })
 
-    const footerY = doc.page.height - 60
-    doc.moveTo(55, footerY - 10).lineTo(55 + pageW, footerY - 10).strokeColor(line).lineWidth(0.5).stroke()
-    doc.fontSize(8).font('Helvetica').fillColor(gray)
-      .text(`${COMPANY.name}  ·  ${COMPANY.owner}  ·  ${COMPANY.street}, ${COMPANY.city}`, 55, footerY, { align: 'center', width: pageW })
-      .text(`${COMPANY.phone}  ·  ${COMPANY.email}`, 55, footerY + 12, { align: 'center', width: pageW })
+    const pages = doc.bufferedPageRange()
+    for (let i = pages.start; i < pages.start + pages.count; i++) {
+      doc.switchToPage(i)
+      doc.page.margins.bottom = 0 // otherwise footer text opens a new page
+
+      const footerY = doc.page.height - 60
+      doc.moveTo(55, footerY - 10).lineTo(55 + pageW, footerY - 10).strokeColor(line).lineWidth(0.5).stroke()
+      doc.fontSize(8).font('Helvetica').fillColor(gray)
+        .text(`${COMPANY.name}  ·  ${COMPANY.owner}  ·  ${COMPANY.street}, ${COMPANY.city}`, 55, footerY, { align: 'center', width: pageW })
+        .text(`${COMPANY.phone}  ·  ${COMPANY.email}`, 55, footerY + 12, { align: 'center', width: pageW })
+
+      if (opts.draft) {
+        const cx = doc.page.width / 2
+        const cy = doc.page.height / 2
+        doc.save()
+        doc.rotate(-45, { origin: [cx, cy] })
+        doc.fontSize(100).font('Helvetica-Bold').fillColor('#dc2626').fillOpacity(0.18)
+        doc.text('ENTWURF', cx - doc.widthOfString('ENTWURF') / 2, cy - 50, { lineBreak: false })
+        doc.restore()
+      }
+    }
 
     doc.end()
   })
