@@ -16,7 +16,8 @@ function pdfResponse(buffer: Buffer, filename: string) {
 
 // [id] is the booking id.
 //   ?number=RE-…  → that issued invoice of the booking
-//   no number     → current repair card: its invoice if issued, else a draft
+//   ?draft=1      → draft of the current card; 409 if it is already issued
+//   neither       → current repair card: its invoice if issued, else a draft
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -33,6 +34,10 @@ export async function GET(
       include: { repairCard: { include: cardWithItems } },
     })
     const card = booking?.repairCard
+    const wantsDraft = req.nextUrl.searchParams.has('draft')
+    if (wantsDraft && card?.invoiceNumber) {
+      return NextResponse.json({ error: 'Rechnung bereits ausgestellt' }, { status: 409 })
+    }
     const number = req.nextUrl.searchParams.get('number') ?? card?.invoiceNumber
 
     if (number) {

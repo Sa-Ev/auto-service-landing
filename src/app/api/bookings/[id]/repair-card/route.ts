@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/db'
+import { isStaleCard } from '@/lib/invoiceRules'
 
 export async function GET(
   _req: NextRequest,
@@ -33,7 +34,15 @@ export async function PUT(
 
   const { id } = await params
   const body = await req.json()
-  const { licensePlate, ownerFirst, ownerLast, vatPercent, workItems, partItems } = body
+  const { licensePlate, ownerFirst, ownerLast, vatPercent, workItems, partItems, invoiceNumber } = body
+
+  const current = await prisma.repairCard.findUnique({
+    where: { bookingId: id },
+    select: { invoiceNumber: true },
+  })
+  if (isStaleCard(invoiceNumber ?? null, current?.invoiceNumber ?? null)) {
+    return NextResponse.json({ error: 'Die Karte wurde inzwischen geändert' }, { status: 409 })
+  }
 
   // Upsert card header fields
   const card = await prisma.repairCard.upsert({

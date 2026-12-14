@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { canIssue } from '@/lib/invoiceRules'
 
@@ -40,6 +40,7 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
   const [preparingInvoice, setPreparingInvoice] = useState(false)
   const [draftPayload, setDraftPayload] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const confirmRef = useRef<HTMLDialogElement>(null)
   const [invoiceNumber, setInvoiceNumber] = useState<string | null>(initialCard?.invoiceNumber ?? null)
 
   const [card, setCard] = useState<RepairCardData>(() => ({
@@ -95,10 +96,11 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
     const res = await fetch(`/api/bookings/${bookingId}/repair-card`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildPayload()),
+      // invoiceNumber lets the server refuse a tab that is out of date.
+      body: JSON.stringify({ ...buildPayload(), invoiceNumber }),
     })
     if (!res.ok) throw new Error('Speichern fehlgeschlagen')
-  }, [bookingId, buildPayload])
+  }, [bookingId, buildPayload, invoiceNumber])
 
   const save = useCallback(async () => {
     setSaving(true)
@@ -130,7 +132,7 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
     const drafted = JSON.stringify(buildPayload())
     try {
       await saveToServer()
-      tab.location.href = `/api/invoice/${bookingId}`
+      tab.location.href = `/api/invoice/${bookingId}?draft=1`
       setDraftPayload(drafted)
       router.refresh()
     } catch {
@@ -141,7 +143,7 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
   }, [buildPayload, saveToServer, bookingId, router])
 
   const createInvoice = useCallback(async () => {
-    if (!window.confirm('Rechnung erstellen? Sie kann danach nicht mehr geändert werden.')) return
+    confirmRef.current?.close()
     setError(null)
     const tab = openPdfTab()
     if (!tab) return
@@ -383,7 +385,7 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
         {invoiceNumber ? (
           <>
           <a
-            href={`/api/invoice/${bookingId}`}
+            href={`/api/invoice/${bookingId}?number=${invoiceNumber}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-6 py-2 rounded-lg transition text-sm"
@@ -409,7 +411,7 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
               Rechnungsentwurf erstellen
             </button>
             <button
-              onClick={createInvoice}
+              onClick={() => confirmRef.current?.showModal()}
               disabled={saving || preparingInvoice || !issueAllowed}
               aria-describedby={issueAllowed ? undefined : 'issue-hint'}
               className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-6 py-2 rounded-lg transition text-sm"
@@ -426,6 +428,31 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
         <p id="issue-hint" className="text-sm text-slate-500">Erst Entwurf erstellen und prüfen.</p>
       )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+      <dialog
+        ref={confirmRef}
+        aria-labelledby="confirm-issue-title"
+        className="m-auto max-w-sm rounded-xl p-6 shadow-xl backdrop:bg-black/50"
+      >
+        <h2 id="confirm-issue-title" className="text-base font-semibold text-slate-800 mb-2">
+          Rechnung erstellen?
+        </h2>
+        <p className="text-sm text-slate-600 mb-5">Sie kann danach nicht mehr geändert werden.</p>
+        <div className="flex justify-end gap-3">
+          <button
+            onClick={() => confirmRef.current?.close()}
+            className="border border-slate-300 text-slate-700 hover:border-slate-500 font-medium px-4 py-2 rounded-lg transition text-sm"
+          >
+            Abbrechen
+          </button>
+          <button
+            onClick={createInvoice}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2 rounded-lg transition text-sm"
+          >
+            Rechnung erstellen
+          </button>
+        </div>
+      </dialog>
     </div>
   )
 }
