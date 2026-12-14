@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/db'
-import { buildSnapshot } from '@/lib/invoice'
+import { buildSnapshot, nextInvoiceNumber } from '@/lib/invoice'
+import { cardWithItems } from '@/lib/invoiceStore'
 
-// Issues the invoice: assigns a number and stores a frozen snapshot (Invoice
-// table). Idempotent — an already issued invoice is never regenerated.
+// Issues the invoice for the current repair card: assigns a number and stores a
+// frozen snapshot. Idempotent — an issued card returns its existing number.
 export async function POST(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -16,51 +17,45 @@ export async function POST(
 
     const { id } = await params
 
-    const existing = await prisma.invoice.findUnique({ where: { bookingId: id } })
-    if (existing) return NextResponse.json({ invoiceNumber: existing.number })
-
-    const booking = await prisma.booking.findUnique({
-      where: { id },
-      include: {
-        repairCard: {
-          include: {
-            workItems: { orderBy: { position: 'asc' } },
-            partItems: { orderBy: { position: 'asc' } },
-          },
-        },
-      },
-    })
-    const card = booking?.repairCard
-    if (!booking || !card) return NextResponse.json({ error: 'RepairCard not found' }, { status: 404 })
-
-    // Sequential number RE-YYYY-NNNN; retry if a concurrent request took it
-    // (invoiceNumber / Invoice.number are unique).
+    // Retry if another request took the same number (it is unique).
     for (let attempt = 0; attempt < 5; attempt++) {
+      const booking = await prisma.booking.findUnique({
+        where: { id },
+        include: { repairCard: { include: cardWithItems } },
+      })
+      const card = booking?.repairCard
+      if (!booking || !card) return NextResponse.json({ error: 'RepairCard not found' }, { status: 404 })
+      if (card.invoiceNumber) return NextResponse.json({ invoiceNumber: card.invoiceNumber })
+
+      const [invoices, cards] = await Promise.all([
+        prisma.invoice.findMany({ select: { number: true } }),
+        prisma.repairCard.findMany({
+          where: { invoiceNumber: { not: null } },
+          select: { invoiceNumber: true },
+        }),
+      ])
       const issuedAt = new Date()
-      const count = await prisma.repairCard.count({ where: { invoiceNumber: { not: null } } })
-      const number = `RE-${issuedAt.getFullYear()}-${String(count + 1 + attempt).padStart(4, '0')}`
+      const number = nextInvoiceNumber(
+        [...invoices.map((i) => i.number), ...cards.map((c) => c.invoiceNumber!)],
+        issuedAt.getFullYear()
+      )
       const snapshot = buildSnapshot(booking, card, number, issuedAt)
 
       try {
-        await prisma.$transaction([
-          prisma.invoice.create({
-            data: { number, bookingId: id, issuedAt, snapshot },
-          }),
-          prisma.repairCard.update({
-            where: { id: card.id },
+        await prisma.$transaction(async (tx) => {
+          // Claims the card: a double click finds it already numbered.
+          const claimed = await tx.repairCard.updateMany({
+            where: { id: card.id, invoiceNumber: null },
             data: { invoiceNumber: number, invoicedAt: issuedAt },
-          }),
-        ])
-        return NextResponse.json({ invoiceNumber: number })
+          })
+          if (claimed.count === 1) {
+            await tx.invoice.create({ data: { number, bookingId: id, issuedAt, snapshot } })
+          }
+        })
       } catch (err) {
-        if ((err as { code?: string }).code === 'P2002') {
-          // Same booking invoiced concurrently → return that one.
-          const now = await prisma.invoice.findUnique({ where: { bookingId: id } })
-          if (now) return NextResponse.json({ invoiceNumber: now.number })
-          continue
-        }
-        throw err
+        if ((err as { code?: string }).code !== 'P2002') throw err
       }
+      // Next pass returns the number the card now carries, or retries.
     }
     return NextResponse.json({ error: 'Could not allocate invoice number' }, { status: 409 })
   } catch (err) {

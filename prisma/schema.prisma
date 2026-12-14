@@ -25,7 +25,7 @@ model Booking {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   repairCard  RepairCard?
-  invoice     Invoice?
+  invoices    Invoice[]
 }
 
 // Frozen copy of an issued invoice. `snapshot` holds everything printed on the
@@ -35,11 +35,13 @@ model Booking {
 model Invoice {
   id        String   @id @default(cuid())
   number    String   @unique
-  bookingId String   @unique
+  bookingId String
   booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   issuedAt  DateTime @default(now())
   snapshot  Json
   createdAt DateTime @default(now())
+
+  @@index([bookingId])
 }
 
 model RepairCard {
