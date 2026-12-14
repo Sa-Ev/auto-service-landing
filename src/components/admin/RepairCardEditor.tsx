@@ -132,6 +132,14 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
   return (
     <div className="space-y-6">
 
+      {/* Issued invoice is a frozen copy: edits below do not change it */}
+      {invoiceNumber && (
+        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong>Rechnung {invoiceNumber} wurde bereits ausgestellt.</strong>{' '}
+          Änderungen an dieser Reparaturkarte wirken sich nicht auf die ausgestellte Rechnung aus.
+        </div>
+      )}
+
       {/* Card header fields */}
       <div className="bg-white rounded-xl shadow-sm p-6">
         <h2 className="text-base font-semibold text-slate-700 mb-4">Reparaturkarte</h2>
