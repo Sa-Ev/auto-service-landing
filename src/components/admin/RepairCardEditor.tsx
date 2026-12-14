@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { canIssue } from '@/lib/invoiceRules'
 
 type WorkItem = { description: string; price: string }
 type PartItem = { description: string; quantity: string; price: string }
@@ -37,6 +38,8 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [preparingInvoice, setPreparingInvoice] = useState(false)
+  const [draftPayload, setDraftPayload] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [invoiceNumber, setInvoiceNumber] = useState<string | null>(initialCard?.invoiceNumber ?? null)
 
   const [card, setCard] = useState<RepairCardData>(() => ({
@@ -89,31 +92,73 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
   }), [card])
 
   const saveToServer = useCallback(async () => {
-    await fetch(`/api/bookings/${bookingId}/repair-card`, {
+    const res = await fetch(`/api/bookings/${bookingId}/repair-card`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildPayload()),
     })
+    if (!res.ok) throw new Error('Speichern fehlgeschlagen')
   }, [bookingId, buildPayload])
 
   const save = useCallback(async () => {
     setSaving(true)
     setSaved(false)
-    await saveToServer()
+    setError(null)
+    try {
+      await saveToServer()
+      setSaved(true)
+      router.refresh()
+    } catch {
+      setError('Speichern fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.')
+    }
     setSaving(false)
-    setSaved(true)
-    router.refresh()
   }, [saveToServer, router])
 
-  const prepareInvoice = useCallback(async () => {
+  // The tab is opened before the first await, otherwise popup blockers stop it.
+  const openPdfTab = () => {
+    const tab = window.open('', '_blank')
+    if (tab) tab.opener = null
+    else setError('Der Browser hat das PDF-Fenster blockiert. Bitte Pop-ups erlauben.')
+    return tab
+  }
+
+  const createDraft = useCallback(async () => {
+    setError(null)
+    const tab = openPdfTab()
+    if (!tab) return
     setPreparingInvoice(true)
-    await saveToServer()
-    const res = await fetch(`/api/bookings/${bookingId}/prepare-invoice`, { method: 'POST' })
-    const data = await res.json()
-    if (data.invoiceNumber) setInvoiceNumber(data.invoiceNumber)
+    const drafted = JSON.stringify(buildPayload())
+    try {
+      await saveToServer()
+      tab.location.href = `/api/invoice/${bookingId}`
+      setDraftPayload(drafted)
+      router.refresh()
+    } catch {
+      tab.close()
+      setError('Entwurf konnte nicht erstellt werden. Bitte Seite neu laden und erneut versuchen.')
+    }
     setPreparingInvoice(false)
-    window.open(`/api/invoice/${bookingId}`, '_blank', 'noopener,noreferrer')
-    router.refresh()
+  }, [buildPayload, saveToServer, bookingId, router])
+
+  const createInvoice = useCallback(async () => {
+    if (!window.confirm('Rechnung erstellen? Sie kann danach nicht mehr geändert werden.')) return
+    setError(null)
+    const tab = openPdfTab()
+    if (!tab) return
+    setPreparingInvoice(true)
+    try {
+      await saveToServer()
+      const res = await fetch(`/api/bookings/${bookingId}/prepare-invoice`, { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok || !data.invoiceNumber) throw new Error('no invoice number')
+      setInvoiceNumber(data.invoiceNumber)
+      tab.location.href = `/api/invoice/${bookingId}?number=${data.invoiceNumber}`
+      router.refresh()
+    } catch {
+      tab.close()
+      setError('Rechnung konnte nicht erstellt werden. Bitte Seite neu laden und prüfen.')
+    }
+    setPreparingInvoice(false)
   }, [saveToServer, bookingId, router])
 
   // Invoice calculation
@@ -123,6 +168,13 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
   const vat = parseFloat(card.vatPercent) || 19
   const vatAmount = net * (vat / 100)
   const gross = net + vatAmount
+
+  const payload = buildPayload()
+  const issueAllowed = canIssue(
+    draftPayload,
+    JSON.stringify(payload),
+    payload.workItems.length + payload.partItems.length
+  )
 
   const fmt = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -329,17 +381,32 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
             <span className="text-emerald-200 text-xs font-normal">{invoiceNumber}</span>
           </a>
         ) : (
-          <button
-            onClick={prepareInvoice}
-            disabled={saving || preparingInvoice}
-            className="bg-slate-700 hover:bg-slate-800 disabled:opacity-50 text-white font-medium px-6 py-2 rounded-lg transition text-sm"
-          >
-            {preparingInvoice ? 'Wird erstellt…' : 'Rechnung vorbereiten'}
-          </button>
+          <>
+            <button
+              onClick={createDraft}
+              disabled={saving || preparingInvoice}
+              className="bg-slate-700 hover:bg-slate-800 disabled:opacity-50 text-white font-medium px-6 py-2 rounded-lg transition text-sm"
+            >
+              Rechnungsentwurf erstellen
+            </button>
+            <button
+              onClick={createInvoice}
+              disabled={saving || preparingInvoice || !issueAllowed}
+              aria-describedby={issueAllowed ? undefined : 'issue-hint'}
+              className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-6 py-2 rounded-lg transition text-sm"
+            >
+              {preparingInvoice ? 'Bitte warten…' : 'Rechnung erstellen'}
+            </button>
+          </>
         )}
 
         {saved && !preparingInvoice && <span className="text-green-600 text-sm">Gespeichert ✓</span>}
       </div>
+
+      {!invoiceNumber && !issueAllowed && (
+        <p id="issue-hint" className="text-sm text-slate-500">Erst Entwurf erstellen und prüfen.</p>
+      )}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
   )
 }
