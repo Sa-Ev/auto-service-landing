@@ -18,6 +18,17 @@ export async function PATCH(
     return NextResponse.json({ error: 'Ungültiger Status' }, { status: 400 })
   }
 
+  // NEU deletes the repair card, which must not happen once invoiced.
+  if (status === 'NEU') {
+    const [invoices, card] = await Promise.all([
+      prisma.invoice.count({ where: { bookingId: id } }),
+      prisma.repairCard.findUnique({ where: { bookingId: id }, select: { invoiceNumber: true } }),
+    ])
+    if (invoices > 0 || card?.invoiceNumber) {
+      return NextResponse.json({ error: 'Nach Rechnungsstellung nicht möglich' }, { status: 409 })
+    }
+  }
+
   const booking = await prisma.booking.update({
     where: { id },
     data: { status: status as Status },

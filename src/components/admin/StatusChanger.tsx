@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 type Props = {
   bookingId: string
   currentStatus: string
+  hasInvoice: boolean
 }
 
 const TRANSITIONS: Record<string, string[]> = {
@@ -25,7 +26,7 @@ const BTN_COLORS: Record<string, string> = {
   NEU: 'bg-blue-600 hover:bg-blue-700 text-white',
 }
 
-export default function StatusChanger({ bookingId, currentStatus }: Props) {
+export default function StatusChanger({ bookingId, currentStatus, hasInvoice }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [unlocked, setUnlocked] = useState(false)
@@ -71,7 +72,7 @@ export default function StatusChanger({ bookingId, currentStatus }: Props) {
     )
   }
 
-  const next = TRANSITIONS[currentStatus] ?? []
+  const next = (TRANSITIONS[currentStatus] ?? []).filter(s => !(hasInvoice && s === 'NEU'))
   if (next.length === 0) return null
 
   return (

@@ -161,6 +161,16 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
     setPreparingInvoice(false)
   }, [saveToServer, bookingId, router])
 
+  const newCard = useCallback(async () => {
+    if (!window.confirm('Neue Reparaturkarte anlegen? Arbeiten und Ersatzteile werden geleert.')) return
+    setError(null)
+    setPreparingInvoice(true)
+    const res = await fetch(`/api/bookings/${bookingId}/new-repair-card`, { method: 'POST' }).catch(() => null)
+    if (res?.ok) router.refresh()
+    else setError('Neue Reparaturkarte konnte nicht angelegt werden. Bitte Seite neu laden.')
+    setPreparingInvoice(false)
+  }, [bookingId, router])
+
   // Invoice calculation
   const workNet = card.workItems.reduce((s, w) => s + (parseFloat(w.price) || 0), 0)
   const partNet = card.partItems.reduce((s, p) => s + (parseFloat(p.price) || 0) * (parseInt(p.quantity) || 1), 0)
@@ -371,6 +381,7 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
         </button>
 
         {invoiceNumber ? (
+          <>
           <a
             href={`/api/invoice/${bookingId}`}
             target="_blank"
@@ -380,6 +391,14 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
             PDF öffnen
             <span className="text-emerald-200 text-xs font-normal">{invoiceNumber}</span>
           </a>
+          <button
+            onClick={newCard}
+            disabled={saving || preparingInvoice}
+            className="border border-slate-300 text-slate-700 hover:border-slate-500 disabled:opacity-50 font-medium px-6 py-2 rounded-lg transition text-sm"
+          >
+            Neue Reparaturkarte
+          </button>
+          </>
         ) : (
           <>
             <button

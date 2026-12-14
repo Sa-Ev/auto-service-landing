@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db'
 import { authOptions } from '@/lib/auth'
 import StatusChanger from '@/components/admin/StatusChanger'
 import RepairCardEditor from '@/components/admin/RepairCardEditor'
+import InvoiceList from '@/components/admin/InvoiceList'
 
 const statusClass = (status: string) =>
   status === 'NEU'
@@ -26,6 +27,7 @@ export default async function BookingDetailPage({
   const booking = await prisma.booking.findUnique({
     where: { id },
     include: {
+      invoices: { orderBy: { issuedAt: 'asc' } },
       repairCard: {
         include: {
           workItems: { orderBy: { position: 'asc' } },
@@ -78,13 +80,21 @@ export default async function BookingDetailPage({
 
           <div className="border-t border-slate-100 pt-4">
             <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-3">Status ändern</p>
-            <StatusChanger bookingId={booking.id} currentStatus={booking.status} />
+            <StatusChanger
+              bookingId={booking.id}
+              currentStatus={booking.status}
+              hasInvoice={booking.invoices.length > 0 || !!booking.repairCard?.invoiceNumber}
+            />
           </div>
         </div>
+
+        <InvoiceList bookingId={booking.id} invoices={booking.invoices} />
 
         {/* Repair card — shown when status is IN_ARBEIT or FERTIG */}
         {(booking.status === 'IN_ARBEIT' || booking.status === 'FERTIG') && (
           <RepairCardEditor
+            // Remount when the card is invoiced or replaced, to reset its form state.
+            key={booking.repairCard?.invoiceNumber ?? `open-${booking.invoices.length}`}
             bookingId={booking.id}
             status={booking.status}
             initialCard={booking.repairCard}
