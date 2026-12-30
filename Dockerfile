@@ -51,7 +51,14 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 # Запускаем сборку. Благодаря output: 'standalone' в next.config.ts
 # Next.js создаст папку .next/standalone — компактный автономный сервер
-RUN npm run build
+#
+# Адреса базы здесь фиктивные: "prisma generate" требует, чтобы переменные
+# существовали, но к базе при сборке не подключается. Файл .env в образ не
+# копируется (см. .dockerignore). Переменные действуют только на эту команду,
+# настоящие значения передаются при запуске контейнера.
+RUN DIRECT_URL=postgresql://build:build@localhost:5432/build \
+    DATABASE_URL=postgresql://build:build@localhost:5432/build \
+    npm run build
 
 
 # =============================================================================

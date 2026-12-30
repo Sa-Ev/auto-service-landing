@@ -29,7 +29,10 @@ services:
       # Решение: этот volume "закрывает" папку /app/node_modules от перезаписи,
       # сохраняя внутри именно те модули, что установлены в контейнере.
       - /app/node_modules
-      # - /app/.next
+
+      # Кэш сборки Next.js тоже храним внутри Docker, а не на диске Windows:
+      # обмен файлами между Windows и контейнером медленный.
+      - /app/.next
 
     environment:
       - NODE_ENV=development
