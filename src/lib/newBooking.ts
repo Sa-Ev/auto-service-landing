@@ -4,7 +4,7 @@ export type AdminBookingInput = {
   phone: string
   email: string // '' if the caller gave none
   date: string // YYYY-MM-DD
-  time: string // HH:00
+  time: string // HH:MM
   serviceId: string
   note: string
 }
@@ -37,6 +37,6 @@ export function parseAdminBooking(
     return { error: 'Bitte ein Datum wählen' }
   }
   if (!data.serviceId) return { error: 'Bitte eine Leistung wählen' }
-  if (!/^([01]\d|2[0-3]):00$/.test(data.time)) return { error: 'Bitte eine Uhrzeit wählen' }
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(data.time)) return { error: 'Bitte eine Uhrzeit wählen' }
   return { data }
 }

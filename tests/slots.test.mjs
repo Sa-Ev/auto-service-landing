@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { freeSlots, toInstant, toLocal, formatTime, bookingDays } from '../src/lib/slots.ts'
+import { freeSlots, toInstant, toLocal, formatTime, bookingDays, legacyBusy } from '../src/lib/slots.ts'
 
 const day = { open: 480, close: 1020 } // 08:00-17:00
 const starts = (...a) => freeSlots(...a).map((s) => formatTime(s.start))
@@ -33,4 +33,15 @@ test('window is 14 calendar days from tomorrow in Berlin', () => {
   assert.equal(days.length, 14)
   assert.equal(days[0], '2027-01-01')
   assert.equal(days[13], '2027-01-14')
+})
+
+test('each old booking takes its own lift, preferably one without timed bookings', () => {
+  const units = ['a', 'b']
+  const taken = (count, timed = []) => legacyBusy(count, units, timed).map((b) => b.unitId)
+  assert.deepEqual(taken(0), [])
+  assert.deepEqual(taken(1), ['a'])
+  assert.deepEqual(taken(1, [{ unitId: 'a', from: 600, to: 720 }]), ['b'])
+  assert.deepEqual(taken(2), ['a', 'b'])
+  assert.deepEqual(taken(3), ['a', 'b'])
+  assert.deepEqual(legacyBusy(1, ['b'], []), [{ unitId: 'b', from: 0, to: 1440 }])
 })

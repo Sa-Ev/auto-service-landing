@@ -37,3 +37,16 @@ export function escapeHtml(text: string): string {
 export function escapeMarkdown(text: string): string {
   return text.replace(/[_*`[]/g, '\\$&')
 }
+
+/** Client-supplied contact data, safe to place into an HTML mail body. */
+export function escapeContact<T extends { firstName: string; lastName: string; email: string; phone: string }>(
+  d: T
+): T {
+  return {
+    ...d,
+    firstName: escapeHtml(d.firstName),
+    lastName: escapeHtml(d.lastName),
+    email: escapeHtml(d.email),
+    phone: escapeHtml(d.phone),
+  }
+}

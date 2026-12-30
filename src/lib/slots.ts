@@ -60,3 +60,15 @@ export function bookingDays(now: Date, count = 14): string[] {
     new Date(today + (i + 1) * 86_400_000).toISOString().slice(0, 10)
   )
 }
+
+/**
+ * Bookings from before workplaces existed: each one occupies its own unit the
+ * whole day, preferably a unit without timed bookings.
+ */
+export function legacyBusy(count: number, unitIds: string[], timed: Busy[]): Busy[] {
+  const used = (id: string) => Number(timed.some((b) => b.unitId === id))
+  return [...unitIds]
+    .sort((a, b) => used(a) - used(b))
+    .slice(0, count)
+    .map((unitId) => ({ unitId, from: 0, to: 24 * 60 }))
+}

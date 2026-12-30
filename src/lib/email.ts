@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer'
-import { appointmentRows, escapeHtml, type AppointmentInfo } from './appointmentText'
+import { appointmentRows, escapeContact, escapeHtml, type AppointmentInfo } from './appointmentText'
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
@@ -160,7 +160,7 @@ export async function sendClientConfirmation(data: BookingData) {
     from: process.env.SMTP_FROM,
     to: data.email,
     subject: t.clientSubject,
-    html: t.clientBody(data),
+    html: t.clientBody(escapeContact(data)),
   })
 }
 
@@ -175,13 +175,13 @@ export async function sendBookingEmails(data: BookingData) {
       from: process.env.SMTP_FROM,
       to: data.email,
       subject: t.clientSubject,
-      html: t.clientBody(data),
+      html: t.clientBody(escapeContact(data)),
     }),
     transporter.sendMail({
       from: process.env.SMTP_FROM,
       to: process.env.SMTP_USER,
       subject: t.adminSubject,
-      html: t.adminBody(data),
+      html: t.adminBody(escapeContact(data)),
     }),
   ])
 

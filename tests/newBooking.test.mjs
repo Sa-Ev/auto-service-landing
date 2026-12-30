@@ -18,9 +18,11 @@ test('name, phone and a real date are required; a given e-mail must be valid', (
   assert.ok(parseAdminBooking(null).error)
 })
 
-test('service and a full-hour time are required, the note is kept', () => {
+test('service and a valid time are required, the note is kept', () => {
   assert.ok(parseAdminBooking({ ...ok, serviceId: '' }).error)
-  assert.ok(parseAdminBooking({ ...ok, time: '10:30' }).error)
+  assert.ok(parseAdminBooking({ ...ok, time: '10:75' }).error)
+  assert.ok(parseAdminBooking({ ...ok, time: '25:00' }).error)
+  assert.equal(parseAdminBooking({ ...ok, time: '07:30' }).data.time, '07:30')
   assert.ok(parseAdminBooking({ ...ok, time: '' }).error)
   assert.equal(parseAdminBooking({ ...ok, note: ' klappert ' }).data.note, 'klappert')
 })

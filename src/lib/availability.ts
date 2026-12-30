@@ -1,11 +1,11 @@
 import { prisma } from '@/lib/db'
 import type { Prisma } from '@/generated/prisma'
-import { bookingDays, formatTime, freeSlots, toInstant, toLocal } from '@/lib/slots'
+import { bookingDays, formatTime, freeSlots, legacyBusy, toInstant, toLocal } from '@/lib/slots'
 
 export type ServiceName = { de: string; ru: string; en: string }
 
-// Bookings from before workplaces existed occupy this unit for the whole day.
-const LEGACY_UNIT = 'lift-1'
+// Bookings from before workplaces existed occupy a unit of this type all day.
+const LEGACY_TYPE = 'lift'
 
 export async function listServices() {
   const services = await prisma.service.findMany({
@@ -42,18 +42,20 @@ async function freeByDay(db: Prisma.TransactionClient, serviceId: string, days: 
   return days.map((day) => {
     const weekday = new Date(`${day}T12:00:00Z`).getUTCDay()
     const open = hours.find((h) => h.weekday === weekday) ?? null
-    const busy = bookings
-      .filter((b) => toLocal(b.date).day === day)
-      .map((b) => ({
-        unitId: b.workplaceId ?? LEGACY_UNIT,
-        from: b.endsAt ? toLocal(b.date).minutes : 0,
-        to: b.endsAt ? toLocal(b.endsAt).minutes : 24 * 60,
-      }))
+    const onDay = bookings.filter((x) => toLocal(x.date).day === day)
+    const timed = onDay.flatMap((x) =>
+      x.endsAt && x.workplaceId
+        ? [{ unitId: x.workplaceId, from: toLocal(x.date).minutes, to: toLocal(x.endsAt).minutes }]
+        : []
+    )
+    const unitIds = units.map((u) => u.id)
+    const oldCount = service.typeId === LEGACY_TYPE ? onDay.filter((x) => !x.workplaceId).length : 0
+    const busy = [...timed, ...legacyBusy(oldCount, unitIds, timed)]
     return {
       day,
       serviceName: service.name as ServiceName,
       durationMin: service.durationMin,
-      slots: freeSlots(open, service.durationMin, units.map((u) => u.id), busy),
+      slots: freeSlots(open, service.durationMin, unitIds, busy),
     }
   })
 }
