@@ -76,10 +76,3 @@ await Promise.all([
     )
   }
 }
-
-export async function GET() {
-  const bookings = await prisma.booking.findMany({
-    orderBy: { date: 'asc' },
-  })
-  return NextResponse.json(bookings)
-}
