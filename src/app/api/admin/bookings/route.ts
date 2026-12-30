@@ -29,10 +29,10 @@ export async function POST(req: NextRequest) {
   }
 
   if (data.email) {
-    await sendClientConfirmation({ ...data, locale: 'de' }).catch((err) =>
+    await sendClientConfirmation({ ...data, locale: 'de', serviceName: result.serviceName }).catch((err) =>
       console.error('Email error:', err)
     )
   }
 
-  return NextResponse.json(result, { status: 201 })
+  return NextResponse.json({ id: result.id }, { status: 201 })
 }

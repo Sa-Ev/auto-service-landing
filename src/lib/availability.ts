@@ -51,6 +51,7 @@ async function freeByDay(db: Prisma.TransactionClient, serviceId: string, days: 
       }))
     return {
       day,
+      serviceName: service.name as ServiceName,
       durationMin: service.durationMin,
       slots: freeSlots(open, service.durationMin, units.map((u) => u.id), busy),
     }
@@ -76,7 +77,7 @@ type NewBooking = {
 
 export async function createBooking(
   input: NewBooking
-): Promise<{ id: string } | { error: 'taken' | 'unknown-service' }> {
+): Promise<{ id: string; serviceName: ServiceName } | { error: 'taken' | 'unknown-service' }> {
   const { date: day, time, note, ...rest } = input
   if (!bookingDays(new Date()).includes(day)) return { error: 'taken' }
 
@@ -99,7 +100,7 @@ export async function createBooking(
           workplaceId: slot.unitId,
         },
       })
-      return { id: booking.id }
+      return { id: booking.id, serviceName: free[0].serviceName }
     },
     { maxWait: 10_000, timeout: 10_000 }
   )

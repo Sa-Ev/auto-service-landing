@@ -6,6 +6,7 @@ import { authOptions } from '@/lib/auth'
 import StatusChanger from '@/components/admin/StatusChanger'
 import RepairCardEditor from '@/components/admin/RepairCardEditor'
 import InvoiceList from '@/components/admin/InvoiceList'
+import { appointment, serviceName } from '@/lib/appointment'
 
 const statusClass = (status: string) =>
   status === 'NEU'
@@ -27,6 +28,7 @@ export default async function BookingDetailPage({
   const booking = await prisma.booking.findUnique({
     where: { id },
     include: {
+      service: true,
       invoices: { orderBy: { issuedAt: 'asc' } },
       repairCard: {
         include: {
@@ -59,7 +61,8 @@ export default async function BookingDetailPage({
                 {booking.firstName} {booking.lastName}
               </h1>
               <p className="text-sm text-slate-500 mt-0.5">
-                Termin: {new Date(booking.date).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                Termin: {appointment(booking)}
+                {booking.service && ` · ${serviceName(booking.service)}`}
               </p>
             </div>
             <span className={`self-start px-3 py-1 rounded-full text-sm font-medium ${statusClass(booking.status)}`}>
@@ -77,6 +80,13 @@ export default async function BookingDetailPage({
               <p className="text-slate-700 mt-0.5">{booking.phone}</p>
             </div>
           </div>
+
+          {booking.note && (
+            <p className="text-sm text-slate-700 mb-5">
+              <span className="block text-slate-400 text-xs uppercase tracking-wide">Notiz des Kunden</span>
+              {booking.note}
+            </p>
+          )}
 
           <div className="border-t border-slate-100 pt-4">
             <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-3">Status ändern</p>

@@ -1,6 +1,8 @@
+import { appointmentRows, escapeMarkdown, type AppointmentInfo } from './appointmentText'
+
 // ─── Booking notification ─────────────────────────────────────────────────────
 
-interface BookingData {
+interface BookingData extends AppointmentInfo {
   firstName: string
   lastName: string
   email: string
@@ -9,12 +11,18 @@ interface BookingData {
   locale: string
 }
 
+const extraText = (d: BookingData, lang: 'de' | 'ru' | 'en') =>
+  appointmentRows(d, lang, true)
+    .map(([label, value]) => `🔧 *${label}:* ${escapeMarkdown(value)}`)
+    .join('\n')
+
 const bookingMessages = {
   de: (d: BookingData) => `
 🔔 *Neuer Termin*
 
 👤 *Name:* ${d.firstName} ${d.lastName}
 📅 *Datum:* ${new Date(d.date).toLocaleDateString('de-DE')}
+${extraText(d, 'de')}
 📧 *E-Mail:* ${d.email}
 📱 *Telefon:* ${d.phone}
   `,
@@ -23,6 +31,7 @@ const bookingMessages = {
 
 👤 *Имя:* ${d.firstName} ${d.lastName}
 📅 *Дата:* ${new Date(d.date).toLocaleDateString('ru-RU')}
+${extraText(d, 'ru')}
 📧 *Email:* ${d.email}
 📱 *Телефон:* ${d.phone}
   `,
@@ -31,6 +40,7 @@ const bookingMessages = {
 
 👤 *Name:* ${d.firstName} ${d.lastName}
 📅 *Date:* ${new Date(d.date).toLocaleDateString('en-GB')}
+${extraText(d, 'en')}
 📧 *Email:* ${d.email}
 📱 *Phone:* ${d.phone}
   `,
@@ -42,7 +52,13 @@ export async function sendTelegramNotification(data: BookingData) {
       ? (data.locale as keyof typeof bookingMessages)
       : 'de'
 
-  const text = bookingMessages[lang](data)
+  const text = bookingMessages[lang]({
+    ...data,
+    firstName: escapeMarkdown(data.firstName),
+    lastName: escapeMarkdown(data.lastName),
+    email: escapeMarkdown(data.email),
+    phone: escapeMarkdown(data.phone),
+  })
 
   await fetch(
     `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`,

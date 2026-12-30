@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { prisma } from '@/lib/db'
 import { authOptions } from '@/lib/auth'
 import LogoutButton from '@/components/admin/LogoutButton'
+import { appointment, serviceName } from '@/lib/appointment'
 
 type SortField = 'name' | 'date'
 type SortOrder = 'asc' | 'desc'
@@ -48,7 +49,7 @@ export default async function DashboardPage({
       ? [{ firstName: sortOrder }, { lastName: sortOrder }]
       : [{ date: sortOrder }]
 
-  const bookings = await prisma.booking.findMany({ orderBy })
+  const bookings = await prisma.booking.findMany({ orderBy, include: { service: true } })
 
   const thClass = 'text-left p-4 font-medium'
   const linkClass =
@@ -134,8 +135,9 @@ export default async function DashboardPage({
                   </span>
                 </div>
                 <div className="text-sm text-slate-500 mb-2">
-                  {new Date(booking.date).toLocaleDateString('de-DE')}
+                  {appointment(booking)}
                 </div>
+                <div className="text-sm text-slate-700 mb-1">{serviceName(booking.service)}</div>
                 <div className="text-sm text-slate-600">{booking.email}</div>
                 <div className="text-sm text-slate-400">{booking.phone}</div>
               </Link>
@@ -180,7 +182,8 @@ export default async function DashboardPage({
                       </Link>
                     </td>
                     <td className="p-4 text-slate-600">
-                      {new Date(booking.date).toLocaleDateString('de-DE')}
+                      <div>{appointment(booking)}</div>
+                      <div className="text-sm text-slate-400">{serviceName(booking.service)}</div>
                     </td>
                     <td className="p-4 text-slate-600">
                       <div>{booking.email}</div>

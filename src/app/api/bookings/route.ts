@@ -23,13 +23,13 @@ export async function POST(req: NextRequest) {
         : NextResponse.json({ error: 'Unbekannte Leistung' }, { status: 400 })
     }
 
-    const notification = { ...data, locale }
+    const notification = { ...data, locale, serviceName: result.serviceName }
     await Promise.all([
       sendBookingEmails(notification).catch((err) => console.error('Email error:', err)),
       sendTelegramNotification(notification).catch((err) => console.error('Telegram error:', err)),
     ])
 
-    return NextResponse.json(result, { status: 201 })
+    return NextResponse.json({ id: result.id }, { status: 201 })
   } catch (error) {
     console.error('Booking error:', error)
     return NextResponse.json({ error: 'Interner Serverfehler' }, { status: 500 })

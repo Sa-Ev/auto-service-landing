@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import { appointmentRows, escapeHtml, type AppointmentInfo } from './appointmentText'
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
@@ -10,7 +11,7 @@ const transporter = nodemailer.createTransport({
   },
 })
 
-interface BookingData {
+interface BookingData extends AppointmentInfo {
   firstName: string
   lastName: string
   email: string
@@ -19,6 +20,11 @@ interface BookingData {
   locale: string
 }
 
+const extraHtml = (d: BookingData, lang: 'de' | 'ru' | 'en', withNote = false) =>
+  appointmentRows(d, lang, withNote)
+    .map(([label, value]) => `<p><strong>${label}:</strong> ${escapeHtml(value)}</p>`)
+    .join('')
+
 const templates = {
   de: {
     clientSubject: 'Ihre Terminbestätigung — Auto-Service',
@@ -26,6 +32,7 @@ const templates = {
       <h2>Sehr geehrte(r) ${d.firstName} ${d.lastName},</h2>
       <p>Ihr Termin wurde erfolgreich gebucht.</p>
       <p><strong>Datum:</strong> ${new Date(d.date).toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</p>
+      ${extraHtml(d, 'de')}
       <p><strong>Telefon:</strong> ${d.phone}</p>
       <p>Wir freuen uns auf Ihren Besuch!</p>
       <p>Mit freundlichen Grüßen,<br/>Ihr Auto-Service Team</p>
@@ -35,6 +42,7 @@ const templates = {
       <h2>Neuer Termin eingegangen</h2>
       <p><strong>Name:</strong> ${d.firstName} ${d.lastName}</p>
       <p><strong>Datum:</strong> ${new Date(d.date).toLocaleDateString('de-DE')}</p>
+      ${extraHtml(d, 'de', true)}
       <p><strong>E-Mail:</strong> ${d.email}</p>
       <p><strong>Telefon:</strong> ${d.phone}</p>
     `,
@@ -45,6 +53,7 @@ const templates = {
       <h2>Уважаемый(ая) ${d.firstName} ${d.lastName},</h2>
       <p>Ваша запись успешно создана.</p>
       <p><strong>Дата:</strong> ${new Date(d.date).toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</p>
+      ${extraHtml(d, 'ru')}
       <p><strong>Телефон:</strong> ${d.phone}</p>
       <p>Ждём вас!</p>
       <p>С уважением,<br/>Команда Автосервиса</p>
@@ -54,6 +63,7 @@ const templates = {
       <h2>Новая запись</h2>
       <p><strong>Имя:</strong> ${d.firstName} ${d.lastName}</p>
       <p><strong>Дата:</strong> ${new Date(d.date).toLocaleDateString('ru-RU')}</p>
+      ${extraHtml(d, 'ru', true)}
       <p><strong>Email:</strong> ${d.email}</p>
       <p><strong>Телефон:</strong> ${d.phone}</p>
     `,
@@ -64,6 +74,7 @@ const templates = {
       <h2>Dear ${d.firstName} ${d.lastName},</h2>
       <p>Your appointment has been successfully booked.</p>
       <p><strong>Date:</strong> ${new Date(d.date).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</p>
+      ${extraHtml(d, 'en')}
       <p><strong>Phone:</strong> ${d.phone}</p>
       <p>We look forward to seeing you!</p>
       <p>Best regards,<br/>Auto Service Team</p>
@@ -73,6 +84,7 @@ const templates = {
       <h2>New Appointment</h2>
       <p><strong>Name:</strong> ${d.firstName} ${d.lastName}</p>
       <p><strong>Date:</strong> ${new Date(d.date).toLocaleDateString('en-GB')}</p>
+      ${extraHtml(d, 'en', true)}
       <p><strong>Email:</strong> ${d.email}</p>
       <p><strong>Phone:</strong> ${d.phone}</p>
     `,
