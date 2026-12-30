@@ -70,7 +70,7 @@ export default async function BookingDetailPage({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-5">
             <div>
               <span className="text-slate-400 text-xs uppercase tracking-wide">E-Mail</span>
-              <p className="text-slate-700 mt-0.5">{booking.email}</p>
+              <p className="text-slate-700 mt-0.5">{booking.email || '—'}</p>
             </div>
             <div>
               <span className="text-slate-400 text-xs uppercase tracking-wide">Telefon</span>

@@ -65,6 +65,12 @@ export default async function DashboardPage({
             Dashboard — Termine
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link
+              href="/admin/bookings/new"
+              className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition whitespace-nowrap"
+            >
+              + Neuer Termin
+            </Link>
             <span className="text-slate-500 text-sm truncate max-w-[200px]">
               {session.user?.email}
             </span>

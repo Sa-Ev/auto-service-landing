@@ -139,6 +139,19 @@ export async function sendContactEmail(data: ContactData) {
   })
 }
 
+/** Confirmation to the client only, for bookings entered by staff. */
+export async function sendClientConfirmation(data: BookingData) {
+  const lang = data.locale in templates ? (data.locale as keyof typeof templates) : 'de'
+  const t = templates[lang]
+
+  await transporter.sendMail({
+    from: process.env.SMTP_FROM,
+    to: data.email,
+    subject: t.clientSubject,
+    html: t.clientBody(data),
+  })
+}
+
 export async function sendBookingEmails(data: BookingData) {
   const lang = (data.locale as keyof typeof templates) in templates
     ? (data.locale as keyof typeof templates)
