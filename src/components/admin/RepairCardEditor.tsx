@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { canIssue } from '@/lib/invoiceRules'
+import { canIssue, isUnnamed } from '@/lib/invoiceRules'
 
 type WorkItem = { description: string; price: string }
 type PartItem = { description: string; quantity: string; price: string }
@@ -188,9 +188,11 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
     payload.workItems.length + payload.partItems.length
   )
 
+  const hasUnnamed = [...card.workItems, ...card.partItems].some(isUnnamed)
+
   const fmt = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-  const inputCls = 'border border-slate-300 rounded-lg px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-400'
+  const inputCls = 'border border-slate-300 aria-invalid:border-red-500 rounded-lg px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-400'
   const labelCls = 'block text-xs font-medium text-slate-500 mb-1'
 
   return (
@@ -232,6 +234,7 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
               <input
                 className={`${inputCls} flex-1`}
                 value={w.description}
+                aria-invalid={isUnnamed(w)}
                 onChange={e => setWork(i, 'description', e.target.value)}
                 placeholder="Beschreibung der Arbeit"
               />
@@ -266,6 +269,7 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
               <input
                 className={`${inputCls} flex-1`}
                 value={p.description}
+                aria-invalid={isUnnamed(p)}
                 onChange={e => setPart(i, 'description', e.target.value)}
                 placeholder="Bezeichnung des Ersatzteils"
               />
@@ -376,7 +380,7 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
       <div className="flex flex-wrap items-center gap-3">
         <button
           onClick={save}
-          disabled={saving || preparingInvoice}
+          disabled={saving || preparingInvoice || hasUnnamed}
           className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium px-6 py-2 rounded-lg transition text-sm"
         >
           {saving ? 'Speichern…' : 'Speichern'}
@@ -405,14 +409,14 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
           <>
             <button
               onClick={createDraft}
-              disabled={saving || preparingInvoice}
+              disabled={saving || preparingInvoice || hasUnnamed}
               className="bg-slate-700 hover:bg-slate-800 disabled:opacity-50 text-white font-medium px-6 py-2 rounded-lg transition text-sm"
             >
               Rechnungsentwurf erstellen
             </button>
             <button
               onClick={() => confirmRef.current?.showModal()}
-              disabled={saving || preparingInvoice || !issueAllowed}
+              disabled={saving || preparingInvoice || hasUnnamed || !issueAllowed}
               aria-describedby={issueAllowed ? undefined : 'issue-hint'}
               className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-6 py-2 rounded-lg transition text-sm"
             >
@@ -424,7 +428,12 @@ export default function RepairCardEditor({ bookingId, status, initialCard }: Pro
         {saved && !preparingInvoice && <span className="text-green-600 text-sm">Gespeichert ✓</span>}
       </div>
 
-      {!invoiceNumber && !issueAllowed && (
+      {hasUnnamed && (
+        <p role="alert" className="text-sm text-red-600">
+          Eine Position hat einen Preis, aber keine Bezeichnung. Bitte Bezeichnung eintragen oder die Zeile entfernen.
+        </p>
+      )}
+      {!invoiceNumber && !issueAllowed && !hasUnnamed && (
         <p id="issue-hint" className="text-sm text-slate-500">Erst Entwurf erstellen und prüfen.</p>
       )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

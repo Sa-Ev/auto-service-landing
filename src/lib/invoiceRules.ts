@@ -16,3 +16,8 @@ export function issueRefusal(
   if (invoiceNumber) return 'already-issued'
   return itemCount > 0 ? null : 'empty'
 }
+
+/** A priced row without a name would silently be left off the invoice. */
+export function isUnnamed(row: { description: string; price: string }): boolean {
+  return row.price !== '' && row.description.trim() === ''
+}
