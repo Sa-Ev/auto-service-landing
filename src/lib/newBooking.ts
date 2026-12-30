@@ -4,6 +4,9 @@ export type AdminBookingInput = {
   phone: string
   email: string // '' if the caller gave none
   date: string // YYYY-MM-DD
+  time: string // HH:00
+  serviceId: string
+  note: string
 }
 
 /** Validates a booking that staff enter for a phone customer. */
@@ -18,6 +21,9 @@ export function parseAdminBooking(
     phone: text(b.phone),
     email: text(b.email),
     date: text(b.date),
+    time: text(b.time),
+    serviceId: text(b.serviceId),
+    note: text(b.note).slice(0, 500),
   }
 
   if (!data.firstName || !data.lastName || !data.phone) {
@@ -30,5 +36,7 @@ export function parseAdminBooking(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date) || Number.isNaN(day.getTime())) {
     return { error: 'Bitte ein Datum wählen' }
   }
+  if (!data.serviceId) return { error: 'Bitte eine Leistung wählen' }
+  if (!/^([01]\d|2[0-3]):00$/.test(data.time)) return { error: 'Bitte eine Uhrzeit wählen' }
   return { data }
 }

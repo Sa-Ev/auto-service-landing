@@ -1,78 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/db'
 import { sendBookingEmails } from '@/lib/email'
 import { sendTelegramNotification } from '@/lib/telegram'
+import { createBooking } from '@/lib/availability'
+import { parseAdminBooking } from '@/lib/newBooking'
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
-    const { firstName, lastName, email, phone, date, locale } = body
+    const body = await req.json().catch(() => null)
+    const { data } = parseAdminBooking(body)
 
-    if (!firstName || !lastName || !email || !phone || !date) {
-      return NextResponse.json(
-        { error: 'Alle Felder sind erforderlich' },
-        { status: 400 }
-      )
+    // Online bookings need an e-mail; staff bookings may omit it.
+    if (!data || !data.email) {
+      return NextResponse.json({ error: 'Alle Felder sind erforderlich' }, { status: 400 })
     }
 
-    const bookingDate = new Date(date + 'T10:00:00.000Z')
+    const locale = ['de', 'ru', 'en'].includes(body.locale) ? body.locale : 'de'
+    const result = await createBooking({ ...data, locale })
 
-    // Checking that the date is not already booked
-    const existing = await prisma.booking.findUnique({
-      where: { date: bookingDate },
-    })
-
-    if (existing) {
-      return NextResponse.json(
-        { error: 'Dieser Termin ist bereits vergeben' },
-        { status: 409 }
-      )
+    if ('error' in result) {
+      return result.error === 'taken'
+        ? NextResponse.json({ error: 'Dieser Termin ist bereits vergeben' }, { status: 409 })
+        : NextResponse.json({ error: 'Unbekannte Leistung' }, { status: 400 })
     }
 
-    const booking = await prisma.booking.create({
-      data: {
-        firstName,
-        lastName,
-        email,
-        phone,
-        date: bookingDate,
-        locale: locale || 'de',
-      },
-    })
+    const notification = { ...data, locale }
+    await Promise.all([
+      sendBookingEmails(notification).catch((err) => console.error('Email error:', err)),
+      sendTelegramNotification(notification).catch((err) => console.error('Telegram error:', err)),
+    ])
 
-    // await sendBookingEmails({
-    //   firstName,
-    //   lastName,
-    //   email,
-    //   phone,
-    //   date,
-    //   locale: locale || 'de',
-    // }).catch((err) => console.error('Email error:', err))
-    
-    const notificationData = {
-  firstName,
-  lastName,
-  email,
-  phone,
-  date,
-  locale: locale || 'de',
-}
-
-await Promise.all([
-  sendBookingEmails(notificationData).catch((err) =>
-    console.error('Email error:', err)
-  ),
-  sendTelegramNotification(notificationData).catch((err) =>
-    console.error('Telegram error:', err)
-  ),
-])
-
-    return NextResponse.json(booking, { status: 201 })
+    return NextResponse.json(result, { status: 201 })
   } catch (error) {
     console.error('Booking error:', error)
-    return NextResponse.json(
-      { error: 'Interner Serverfehler' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Interner Serverfehler' }, { status: 500 })
   }
 }

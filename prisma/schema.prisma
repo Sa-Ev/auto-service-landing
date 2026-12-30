@@ -18,7 +18,13 @@ model Booking {
   lastName    String
   email       String
   phone       String
-  date        DateTime    @unique
+  date        DateTime // start
+  endsAt      DateTime? // null: old booking, occupies a lift the whole day
+  serviceId   String?
+  service     Service?    @relation(fields: [serviceId], references: [id])
+  workplaceId String?
+  workplace   Workplace?  @relation(fields: [workplaceId], references: [id])
+  note        String?
   status      Status      @default(NEU)
   repairCost  Float?
   locale      String      @default("de")
@@ -26,6 +32,44 @@ model Booking {
   updatedAt   DateTime    @updatedAt
   repairCard  RepairCard?
   invoices    Invoice[]
+
+  @@index([date])
+}
+
+// Capacity configuration: data, so another service can set up its own.
+model WorkplaceType {
+  id       String      @id
+  name     String
+  units    Workplace[]
+  services Service[]
+}
+
+// One physical unit (a lift, a tyre bay, …).
+model Workplace {
+  id       String        @id
+  typeId   String
+  type     WorkplaceType @relation(fields: [typeId], references: [id])
+  name     String
+  active   Boolean       @default(true)
+  bookings Booking[]
+}
+
+model Service {
+  id          String        @id
+  typeId      String
+  type        WorkplaceType @relation(fields: [typeId], references: [id])
+  durationMin Int
+  name        Json // { de, ru, en }
+  sortOrder   Int           @default(0)
+  active      Boolean       @default(true)
+  bookings    Booking[]
+}
+
+// Minutes of the day, Europe/Berlin. No row means closed.
+model OpeningHours {
+  weekday Int @id // 0 = Sunday
+  open    Int
+  close   Int
 }
 
 // Frozen copy of an issued invoice. `snapshot` holds everything printed on the
