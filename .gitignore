@@ -48,3 +48,7 @@ graphify-out/
 
 # JetBrains IDE (WebStorm / IntelliJ)
 .idea/
+
+# Local tool settings (Claude Code, Playwright)
+.claude/
+.playwright-mcp/
