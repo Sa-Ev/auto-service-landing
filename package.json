@@ -14,24 +14,26 @@
     "@heroui/system": "^2.4.28",
     "@heroui/theme": "^2.4.26",
     "@icons-pack/react-simple-icons": "^13.11.1",
-    "@prisma/adapter-neon": "^7.8.0",
-    "@prisma/client": "^7.8.0",
+    "@prisma/adapter-neon": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "@types/bcryptjs": "^2.4.6",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.4.2",
     "framer-motion": "^12.38.0",
-    "next": "^16.2.11",
+    "next": "^16.5.3",
     "next-auth": "^4.24.15",
     "next-intl": "^4.11.0",
-    "nodemailer": "^9.0.3",
+    "nodemailer": "^11.4.1",
     "pdfkit": "^0.18.0",
-    "prisma": "^7.8.0",
+    "prisma": "^7.10.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "vanilla-cookieconsent": "^3.3.0"
   },
   "overrides": {
-    "nodemailer": "^9.0.3"
+    "nodemailer": "$nodemailer",
+    "mysql2": "^3.27.0",
+    "effect": "^3.22.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -41,7 +43,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.2.11",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
