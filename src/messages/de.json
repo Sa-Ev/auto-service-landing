@@ -102,6 +102,11 @@
     }
   },
   "booking": {
+    "selectService": "Leistung wählen",
+    "selectTime": "Uhrzeit wählen",
+    "noteLabel": "Was ist Ihnen aufgefallen? (optional)",
+    "noSlots": "Nicht frei",
+    "taken": "Dieser Termin wurde gerade vergeben. Bitte wählen Sie eine andere Zeit.",
     "title": "Termin buchen",
     "selectDate": "Wählen Sie einen Termin",
     "firstName": "Vorname",

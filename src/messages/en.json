@@ -102,6 +102,11 @@
     }
   },
   "booking": {
+    "selectService": "Choose a service",
+    "selectTime": "Choose a time",
+    "noteLabel": "What did you notice? (optional)",
+    "noSlots": "Not available",
+    "taken": "This time has just been taken. Please choose another one.",
     "title": "Book a Service",
     "selectDate": "Select a date",
     "firstName": "First Name",
